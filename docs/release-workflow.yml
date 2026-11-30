@@ -1,0 +1,71 @@
+# MOVE THIS FILE TO .github/workflows/release.yml BEFORE PUSHING.
+#
+# It lives here only because this session is not permitted to create .github/.
+# From the project directory:
+#
+#   New-Item -ItemType Directory -Force .github\workflows
+#   Move-Item docs\release-workflow.yml .github\workflows\release.yml
+#
+# GitHub only runs workflows from .github/workflows/, so it does nothing here.
+
+name: Release
+
+# Tag a commit and push the tag to publish a build:
+#   git tag v1.0.0 && git push origin v1.0.0
+# The manual trigger is there so the build can be exercised without tagging.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # Windows only, and not merely because that is where the toolchain is: the app
+    # reads now-playing state from the Windows SMTC API, so there is nothing to
+    # cross-compile for.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      # The same script used locally, so a release cannot quietly differ from what
+      # was tested on a developer machine.
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Check the binary starts
+        shell: pwsh
+        run: |
+          # A smoke test, not a functional one: a CI runner has no Spotify and no
+          # media session, so the widget will sit on its idle message. What this
+          # catches is the failure that actually happens — a module that only goes
+          # missing once the bundle is frozen, which is silent in a windowed build.
+          $p = Start-Process -FilePath dist\lyricsOverlay.exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) {
+            throw "lyricsOverlay.exe exited with $($p.ExitCode) instead of staying up"
+          }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "stayed up"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyricsOverlay-exe
+          path: dist/lyricsOverlay.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/lyricsOverlay.exe
+          generate_release_notes: true

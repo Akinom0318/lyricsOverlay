@@ -1,0 +1,26 @@
+# Personal state. settings.json holds window geometry, per-track timing offsets and
+# which lyric source was picked for each track — i.e. a listening history.
+settings.json
+.cache/
+
+# Build output
+build/
+dist/
+*.manifest
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Tests are kept out of the repository by preference, not because they do not exist.
+test_*.py
+testenv.py
+smoke.py
+
+# Editors
+.vscode/
+.idea/
+*.swp
